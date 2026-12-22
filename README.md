@@ -1,34 +1,77 @@
 # pci-explorer
 
-A terminal PCI and USB device explorer for headless Linux servers. It is meant for one
-question: "I plugged a device in, it does not work, why?"
+**You plug a device into your server, it does not work, and you cannot tell why.**
 
-It is read-only, works over SSH and ships as one static binary. It is a hobby project.
+pci-explorer is a terminal explorer for PCI and USB devices on headless Linux. It shows
+every device, which driver has it, and what the kernel said about it, and it explains the
+status in plain words.
 
-## Build
+- Turbo Vision style interface with menus, F-keys, dialogs and mouse support
+- Works over SSH, ships as one static binary for amd64 and arm64
+- Read-only: it never loads a module or changes a setting
+
+![A Wi-Fi adapter with missing firmware: the device is marked in the tree and the details explain what to check](docs/screenshots/kernel-error.png)
+
+*A missing firmware file: the status, the reason, and what to check.*
+
+## What it finds
+
+### A driver that is blocked or missing
+
+For a device without a driver, it lists the modules that match and says whether each one
+is loaded or blacklisted, and where.
+
+![A graphics card with no driver because the matching module is blacklisted](docs/screenshots/no-driver.png)
+
+### A USB device that never shows up
+
+A device that fails to enumerate does not appear in `/sys`, and `lsusb` does not list it.
+Its kernel messages are collected under **USB port errors**.
+
+![USB enumeration errors listed in their own tree group](docs/screenshots/usb-port-error.png)
+
+### Everything else on the machine
+
+![The device tree and details pane on a real machine](docs/screenshots/main.png)
+
+If the kernel log cannot be read, the screen says so instead of reporting that all is well.
+
+![A warning banner saying the kernel log is unreadable and errors were not checked](docs/screenshots/log-unreadable.png)
+
+Press **F2** to save one device's diagnostics to a text file, ready to paste into a bug
+report or forum post.
+
+![The export dialog](docs/screenshots/export.png)
+
+<sub>The main view is from a real machine. The other screenshots use the test data in
+`testdata/`.</sub>
+
+## Install
 
 Needs Go 1.26.6 or newer (older Go downloads it automatically).
 
 ```
+git clone git@github.com:vpoluyaktov/pci-explorer.git
+cd pci-explorer
 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' \
   -tags goffi_static,vtui_nogogpu,vtui_noebiten,vtui_nococoa ./cmd/pci-explorer
 ```
 
-Add `GOARCH=arm64` for arm64. All the tags matter: without `goffi_static` the binary is
-dynamically linked even with `CGO_ENABLED=0`.
+Add `GOARCH=arm64` for arm64, then copy the binary to your server. All the tags matter:
+without `goffi_static` the binary is dynamically linked even with `CGO_ENABLED=0`.
 
 ## Use
 
 ```
 pci-explorer                              # this machine
-pci-explorer --sysroot testdata/sysroot   # a fake /sys tree
+pci-explorer --sysroot testdata/sysroot   # try it with the test data
 pci-explorer --version
 ```
 
 | Key | Action |
 |-----|--------|
 | F1 | Help |
-| F2 | Export the selected device to a text file |
+| F2 | Export the selected device |
 | F5 | Re-scan |
 | F9 | Menu |
 | F10, Ctrl+C | Quit (inside a dialog, F10 only closes it) |
@@ -37,17 +80,12 @@ pci-explorer --version
 The mouse works for selection, scrolling, menus, dialogs and the key bar.
 `~` is not expanded in the export path.
 
-## Status markers
-
 | Marker | Meaning |
 |--------|---------|
 | (none) | A driver is bound |
 | `--` | No driver, and none is needed (for example PCI bridges) |
-| `??` | No driver; the details show matching modules and whether they are loaded or blacklisted |
+| `??` | No driver, needs attention |
 | `!!` | The kernel log or sysfs reports a failure |
-
-The details pane explains each status in plain words. A USB device that fails to
-enumerate never appears in `/sys`, so its messages are listed under **USB port errors**.
 
 An exported file can contain serial numbers. Check it before sharing.
 
@@ -55,21 +93,22 @@ An exported file can contain serial numbers. Check it before sharing.
 
 The log is read from `/dev/kmsg`, then `journalctl -k`, then `/var/log/kern.log`.
 With `kernel.dmesg_restrict=1`, membership of the `adm` or `systemd-journal` group is
-usually enough; otherwise run with `sudo`. If the log cannot be read, the UI says so and
-statuses come from sysfs only.
+usually enough; otherwise run with `sudo`. Without the log, statuses come from sysfs only.
 
 ## Limits
+
+This is a hobby project.
 
 - Failure detection matches known kernel messages. An unusual driver error can be missed,
   so `OK` does not prove a device works. Read its kernel log lines.
 - Many failure patterns were written from knowledge of kernel message wording and tested
-  on invented fixtures, not captured from real failures.
+  on invented test data, not captured from real failures.
 - Disk errors for unplugged or renamed disks appear only as a warning. Errors on dm, md
   and loop devices and NVMe multipath namespaces are not attributed.
 - Not tested: real hotplug events, a real SSH client other than through tmux, running the
   arm64 binary, and a user with no log access on a real machine.
-- If vtui panics, a report with stack traces, recent keystrokes and UI text is written to
-  `<user cache>/pci-explorer/crashes`.
+- If the UI library panics, a report with stack traces, recent keystrokes and UI text is
+  written to `<user cache>/pci-explorer/crashes`.
 
 ## Development
 
@@ -81,10 +120,11 @@ PCI_EXPLORER_LIVE=1 go test -v ./internal/collect -run Live   # read-only, real 
 
 `golangci-lint` must be v2.15.0 or newer to load a Go 1.26 module.
 
-Layout and contracts are in [ARCHITECTURE.md](ARCHITECTURE.md). The evaluation of the UI
-library is in [VTUI-NOTES.md](VTUI-NOTES.md). The `Explainer` interface in
-`internal/explain` is the hook for an optional "explain this device" feature; nothing
-implements it yet.
+- [ARCHITECTURE.md](ARCHITECTURE.md): layout and contracts.
+- [VTUI-NOTES.md](VTUI-NOTES.md): an evaluation of [vtui](https://github.com/unxed/vtui),
+  the UI library used here.
+- `internal/explain`: the hook for an optional "explain this device" feature. Nothing
+  implements it yet.
 
 ## Third-party
 
