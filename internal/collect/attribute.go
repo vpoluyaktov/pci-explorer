@@ -19,7 +19,7 @@ var (
 	usbPortPrefix = regexp.MustCompile(`^usb (?:usb(\d+)|(\d+-\d+(?:\.\d+)*))-port(\d+): `)
 	hubPort       = regexp.MustCompile(`^hub (\d+)-(\d+(?:\.\d+)*):\d+\.\d+: .*\bport (\d+)\b`)
 	usbPrefix     = regexp.MustCompile(`^[A-Za-z][\w\-]* (usb\d+|\d+-\d+(?:\.\d+)*)(:\d+\.\d+)?: `)
-	handlePrefix  = regexp.MustCompile(`^(?:NETDEV WATCHDOG: |Bluetooth: |nvme )?([A-Za-z][\w.\-]*?)(?:: | \()`)
+	handlePrefix  = regexp.MustCompile(`^(?:NETDEV WATCHDOG: |Bluetooth: |nvme |ieee80211 )?([A-Za-z][\w.\-]*?)(?:: | \()`)
 	driverPrefix  = regexp.MustCompile(`^([A-Za-z][\w\-]*): `)
 
 	enumerated = regexp.MustCompile(`^usb \S+: New USB device found\b`)
@@ -59,10 +59,11 @@ type attribution struct {
 	byID     map[string]*scanned
 	byHandle map[string]*scanned
 	byDriver map[string]*scanned // nil when several devices share the driver
+	disks    *storage
 }
 
-func newAttribution(devices []*scanned) *attribution {
-	a := &attribution{byID: map[string]*scanned{}, byHandle: map[string]*scanned{}, byDriver: map[string]*scanned{}}
+func newAttribution(devices []*scanned, disks *storage) *attribution {
+	a := &attribution{disks: disks, byID: map[string]*scanned{}, byHandle: map[string]*scanned{}, byDriver: map[string]*scanned{}}
 	for _, d := range devices {
 		a.byID[d.dev.ID] = d
 		for _, h := range d.handles {
@@ -84,34 +85,38 @@ func newAttribution(devices []*scanned) *attribution {
 	return a
 }
 
-// owner returns the ID of the device a record is about ("" if none) and, for
-// USB, the port address even when no device is present there.
-func (a *attribution) owner(rec record) (id, usbAddr string) {
+// owner returns the ID of the device record i is about ("" if none) and, for
+// USB, the port address even when no device is present there. isDisk marks
+// disk messages, which must not fall back to guessing by name.
+func (a *attribution) owner(i int, rec record) (id, usbAddr string, isDisk bool) {
 	msg := rec.entry.Message
+	if id, ok := a.disks.owner(i, msg); ok {
+		return id, "", true
+	}
 	if addr, _ := usbSubject(msg); addr != "" {
-		return "usb:" + addr, addr
+		return "usb:" + addr, addr, false
 	}
 	if v, ok := strings.CutPrefix(rec.device, "+usb:"); ok {
 		addr, _, _ := strings.Cut(v, ":")
-		return "usb:" + addr, addr
+		return "usb:" + addr, addr, false
 	}
 	if v, ok := strings.CutPrefix(rec.device, "+pci:"); ok {
-		return "pci:" + v, ""
+		return "pci:" + v, "", false
 	}
 	if m := pciPrefix.FindStringSubmatch(msg); m != nil {
-		return "pci:" + m[1], ""
+		return "pci:" + m[1], "", false
 	}
 	if m := handlePrefix.FindStringSubmatch(msg); m != nil {
 		if d := a.byHandle[m[1]]; d != nil {
-			return d.dev.ID, ""
+			return d.dev.ID, "", false
 		}
 	}
 	if m := driverPrefix.FindStringSubmatch(msg); m != nil {
 		if d := a.byDriver[modName(m[1])]; d != nil {
-			return d.dev.ID, ""
+			return d.dev.ID, "", false
 		}
 	}
-	return "", ""
+	return "", "", false
 }
 
 // history is the lines of one device or port since it was last unplugged.
@@ -137,18 +142,28 @@ func (h *history) trim() {
 	}
 }
 
-// attribute distributes log records over the devices. It returns each device's
-// history and the USB errors for ports with no device.
-func attribute(devices []*scanned, records []record) (map[string]*history, []model.LogEntry) {
-	a := newAttribution(devices)
+type attributed struct {
+	logs       map[string]*history
+	portErrors []model.LogEntry // USB errors for ports with no device
+	lostDisk   []model.LogEntry // disk failures that cannot be tied to a device
+}
+
+// attribute distributes log records over the devices.
+func attribute(devices []*scanned, disks *storage, records []record) attributed {
+	disks.index(records)
+	a := newAttribution(devices, disks)
+	var lost []model.LogEntry
 	logs := map[string]*history{}
 	ports := map[string]*history{}
 	var portOrder []string
-	for _, rec := range records {
-		id, addr := a.owner(rec)
+	for i, rec := range records {
+		id, addr, isDisk := a.owner(i, rec)
 		target := logs
 		if a.byID[id] == nil {
 			if addr == "" {
+				if isDisk && diagnose.IsFailure(rec.entry.Message) {
+					lost = append(lost, rec.entry)
+				}
 				continue
 			}
 			target = ports
@@ -178,5 +193,5 @@ func attribute(devices []*scanned, records []record) (map[string]*history, []mod
 	if drop := len(portErrors) - maxDeviceLog; drop > 0 {
 		portErrors = portErrors[drop:]
 	}
-	return logs, portErrors
+	return attributed{logs: logs, portErrors: portErrors, lostDisk: lost}
 }

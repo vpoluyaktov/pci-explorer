@@ -39,6 +39,9 @@ func Apply(dev *model.Device, f Facts) {
 			if hasFirmware(failures) {
 				reasons = append(reasons, "A firmware file could not be loaded. Check that the linux-firmware package is installed and up to date, then replug the device or reboot.")
 			}
+			if hasDiskFailure(failures) {
+				reasons = append(reasons, "Some errors concern a disk or port behind this device, so the driver itself may be fine. Back up the data, then check the disk, cable and enclosure.")
+			}
 		}
 		summary := "The kernel reported errors for this device"
 		if dev.Driver == "" {
@@ -65,8 +68,17 @@ func hasFirmware(entries []model.LogEntry) bool {
 	return false
 }
 
+func hasDiskFailure(entries []model.LogEntry) bool {
+	for _, e := range entries {
+		if diskFailure.MatchString(e.Message) {
+			return true
+		}
+	}
+	return false
+}
+
 // activeFailures returns the failure lines that still apply. A firmware failure
-// followed by a successful load was a fallback attempt, not a fault.
+// followed by a successful load of the same file was a retry, not a fault.
 func activeFailures(dev *model.Device, f Facts) []model.LogEntry {
 	var out []model.LogEntry
 	bound := dev.Driver
@@ -76,9 +88,10 @@ func activeFailures(dev *model.Device, f Facts) []model.LogEntry {
 	for i := max(f.FailuresSince, 0); i < len(dev.Log); i++ {
 		e := dev.Log[i]
 		if firmwareSuccess.MatchString(e.Message) && !IsFailure(e.Message) {
+			loaded := firmwareKeys(e.Message)
 			kept := out[:0]
 			for _, prev := range out {
-				if !firmwareFailure.MatchString(prev.Message) {
+				if !firmwareFailure.MatchString(prev.Message) || !sharesKey(loaded, firmwareKeys(prev.Message)) {
 					kept = append(kept, prev)
 				}
 			}

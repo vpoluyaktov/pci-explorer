@@ -44,7 +44,7 @@ func TestKernelMessageClassification(t *testing.T) {
 func TestAttributeNVMeControllerName(t *testing.T) {
 	disk := &scanned{dev: model.Device{ID: "pci:0000:02:00.0", Bus: model.BusPCI}, drivers: []string{"nvme"}, handles: []string{"nvme0"}}
 	other := &scanned{dev: model.Device{ID: "pci:0000:03:00.0", Bus: model.BusPCI}, drivers: []string{"nvme"}, handles: []string{"nvme1"}}
-	id, _ := newAttribution([]*scanned{disk, other}).owner(record{entry: model.LogEntry{Message: "nvme nvme1: I/O 12 QID 3 timeout, aborting"}})
+	id, _, _ := newAttribution([]*scanned{disk, other}, &storage{}).owner(0, record{entry: model.LogEntry{Message: "nvme nvme1: I/O 12 QID 3 timeout, aborting"}})
 	if id != other.dev.ID {
 		t.Errorf("owner = %q, want %q", id, other.dev.ID)
 	}

@@ -25,7 +25,7 @@ var (
 // diagnose it.
 type scanned struct {
 	dev          model.Device
-	handles      []string // network, Bluetooth and NVMe controller names
+	handles      []string // network, Bluetooth, wireless PHY and NVMe names
 	drivers      []string // bound drivers, for driver-prefixed log lines
 	sysfsErrors  []string
 	unauthorized bool
@@ -75,7 +75,7 @@ func (s *scanner) boundDriver(dir string) (driver, module string) {
 
 func (s *scanner) handles(dir string) []string {
 	var out []string
-	for _, class := range []string{"net", "bluetooth", "nvme"} {
+	for _, class := range []string{"net", "bluetooth", "nvme", "ieee80211"} {
 		names, err := s.r.ReadDir(dir + "/" + class)
 		if err != nil {
 			continue // the device has no such interface

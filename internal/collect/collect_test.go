@@ -58,11 +58,12 @@ func TestCollectStatuses(t *testing.T) {
 		{"pci:0000:00:06.0", model.StatusNoDriver, "No module in the installed kernel"},
 		{"pci:0000:00:07.0", model.StatusError, "firmware"},
 		{"pci:0000:00:14.0", model.StatusOK, ""},
+		{"pci:0000:00:17.0", model.StatusError, "disk or port behind"},
 		{"pci:0000:00:1c.0", model.StatusOK, ""},
 		{"pci:0000:01:00.0", model.StatusOK, ""},
 		{"usb:1-1", model.StatusOK, ""},
 		{"usb:1-1.2", model.StatusOK, ""},
-		{"usb:1-3", model.StatusNoDriver, "usb_storage matches but is blacklisted"},
+		{"usb:1-3", model.StatusError, "disk or port behind"},
 		{"usb:1-10", model.StatusOK, "Vendor-specific interface 1-10:1.1"},
 		{"usb:usb1", model.StatusOK, ""},
 	}
@@ -250,11 +251,12 @@ func TestAttribution(t *testing.T) {
 		return &scanned{dev: model.Device{ID: id}, handles: handles, drivers: drivers}
 	}
 	a := newAttribution([]*scanned{
+		dev("pci:0000:04:00.0", []string{"phy0"}, "ath9k"),
 		dev("pci:0000:01:00.0", []string{"enp1s0"}, "r8169"),
 		dev("pci:0000:02:00.0", []string{"enp2s0"}, "igb"),
 		dev("pci:0000:03:00.0", nil, "igb"),
 		dev("usb:1-14", []string{"hci0"}, "btusb"),
-	})
+	}, &storage{})
 	tests := []struct{ msg, hint, want string }{
 		{"usb 1-1: error", "", "usb:1-1"},
 		{"usb 1-10: error", "", "usb:1-10"},
@@ -273,10 +275,12 @@ func TestAttribution(t *testing.T) {
 		{"r8169: something", "", "pci:0000:01:00.0"},
 		{"igb: ambiguous between two devices", "", ""},
 		{"something 0000:01:00.0 mentioned later: x y", "+pci:0000:03:00.0", "pci:0000:03:00.0"},
-		{"EXT4-fs (sda1): mounted", "", ""},
+		{"EXT4-fs (loop0): mounted", "", ""},
+		{"ieee80211 phy0: Hardware restart was requested", "", "pci:0000:04:00.0"},
+		{"ieee80211 phy1: unknown radio", "", ""},
 	}
 	for _, tt := range tests {
-		id, _ := a.owner(record{entry: model.LogEntry{Message: tt.msg}, device: tt.hint})
+		id, _, _ := a.owner(0, record{entry: model.LogEntry{Message: tt.msg}, device: tt.hint})
 		if id != tt.want {
 			t.Errorf("owner(%q) = %q, want %q", tt.msg, id, tt.want)
 		}
@@ -294,7 +298,8 @@ func TestReplugDropsOldErrors(t *testing.T) {
 	} {
 		records = append(records, record{entry: model.LogEntry{Message: m}})
 	}
-	logs, ports := attribute([]*scanned{{dev: model.Device{ID: "usb:1-3"}}}, records)
+	found := attribute([]*scanned{{dev: model.Device{ID: "usb:1-3"}}}, &storage{}, records)
+	logs, ports := found.logs, found.portErrors
 	if len(ports) != 0 {
 		t.Errorf("port errors = %v", ports)
 	}
@@ -328,5 +333,61 @@ func TestDebounceAndEvents(t *testing.T) {
 	}
 	if !relevantEvent([]byte("add@/x\x00SUBSYSTEM=usb\x00")) || relevantEvent([]byte("add@/x\x00SUBSYSTEM=block\x00")) {
 		t.Error("subsystem filter wrong")
+	}
+}
+
+func TestDiskAttribution(t *testing.T) {
+	st := &storage{
+		hosts: map[string]string{"0": "pci:0000:00:17.0", "6": "usb:1-3"},
+		ports: map[string]string{"ata1": "pci:0000:00:17.0"},
+		disks: map[string]disk{
+			"sda":     {owner: "pci:0000:00:17.0", host: "0", hctl: "0:0:0:0"},
+			"sdb":     {owner: "usb:1-3", host: "6", hctl: "6:0:0:0"},
+			"sdc":     {owner: "pci:0000:00:17.0", host: "0", hctl: "0:0:1:0"},
+			"nvme0n1": {owner: "pci:0000:02:00.0"},
+		},
+	}
+	tests := []struct {
+		msg, want string
+		isDisk    bool
+	}{
+		// Before the present host 6 and disk sdc existed.
+		{"I/O error, dev sdb, sector 0", "", true},
+		{"sd 6:0:0:0: [sdd] tag#0 I/O error", "", true},
+		{"sd 7:0:0:0: [sdc] Attached SCSI disk", "", true},
+		{"scsi host6: usb-storage 1-3:1.0", "usb:1-3", true},
+		{"sd 6:0:0:0: [sdb] tag#0 FAILED Result", "usb:1-3", true},
+		{"I/O error, dev sdb, sector 0", "usb:1-3", true},
+		{"Buffer I/O error on dev sdb1, logical block 0", "usb:1-3", true},
+		{"EXT4-fs error (device sda2): bad block", "pci:0000:00:17.0", true},
+		{"I/O error, dev sdc, sector 0", "pci:0000:00:17.0", true},
+		{"ata1.00: failed command: READ", "pci:0000:00:17.0", true},
+		{"ata9: COMRESET failed", "", true},
+		{"I/O error, dev nvme0n1, sector 0", "pci:0000:02:00.0", true},
+		{"I/O error, dev sdz, sector 0", "", true},
+		{"I/O error, dev loop0, sector 0", "", false},
+		{"usb 1-3: USB disconnect", "", false},
+	}
+	var records []record
+	for _, tt := range tests {
+		records = append(records, record{entry: model.LogEntry{Message: tt.msg}})
+	}
+	st.index(records)
+	for i, tt := range tests {
+		id, isDisk := st.owner(i, tt.msg)
+		if id != tt.want || isDisk != tt.isDisk {
+			t.Errorf("owner(%q) = %q %v, want %q %v", tt.msg, id, isDisk, tt.want, tt.isDisk)
+		}
+	}
+}
+
+func TestLostDiskErrorsWarn(t *testing.T) {
+	snap := collect(t, fixtures+"sysroot")
+	got := strings.Join(snap.Warnings, "\n")
+	if !strings.Contains(got, "2 disk error line(s)") || !strings.Contains(got, "dev sdz") {
+		t.Errorf("warnings = %q", got)
+	}
+	if log := messages(device(t, snap, "usb:1-3").Log); strings.Contains(log, "sector 0 op") || !strings.Contains(log, "sector 2048") {
+		t.Errorf("usb disk log = %q", log)
 	}
 }

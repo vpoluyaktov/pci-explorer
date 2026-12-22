@@ -125,8 +125,13 @@ func (c *Collector) Collect(ctx context.Context) (snap *model.Snapshot, retErr e
 			"The kernel log starts %s after boot; errors from startup are no longer in it.", log.startsAt.Round(time.Minute)))
 	}
 
-	logs, portErrors := attribute(devices, log.records)
-	snap.PortErrors = portErrors
+	found := attribute(devices, s.storage(warn), log.records)
+	snap.PortErrors = found.portErrors
+	if n := len(found.lostDisk); n > 0 {
+		snap.Warnings = append(snap.Warnings, fmt.Sprintf(
+			"%d disk error line(s) could not be tied to a present device (the disk is gone or its name was reused). Latest: %s",
+			n, found.lostDisk[n-1].Message))
+	}
 	for _, d := range devices {
 		facts := diagnose.Facts{
 			LogReadable:  log.state.Readable,
@@ -135,7 +140,7 @@ func (c *Collector) Collect(ctx context.Context) (snap *model.Snapshot, retErr e
 			SysfsErrors:  d.sysfsErrors,
 			Unauthorized: d.unauthorized,
 		}
-		if h := logs[d.dev.ID]; h != nil {
+		if h := found.logs[d.dev.ID]; h != nil {
 			d.dev.Log = h.entries
 			facts.FailuresSince = h.since
 		}
