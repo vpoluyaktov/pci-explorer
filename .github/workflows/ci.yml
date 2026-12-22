@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+      - run: go vet ./...
+      - run: go test ./...
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        goarch: [amd64, arm64, arm, "386", riscv64]
+    env:
+      CGO_ENABLED: "0"
+      GOARCH: ${{ matrix.goarch }}
+      GOARM: "7"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: >
+          go build -trimpath
+          -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}"
+          -tags goffi_static,vtui_nogogpu,vtui_noebiten,vtui_nococoa
+          -o dist/pci-explorer ./cmd/pci-explorer
+      - name: Check that the binary is static
+        run: file dist/pci-explorer | tee /dev/stderr | grep -q 'statically linked'
+      - name: Package
+        run: |
+          arch="$GOARCH"
+          if [ "$arch" = arm ]; then arch=armv7; fi
+          name="pci-explorer_linux_$arch"
+          tar -czf "$name.tar.gz" -C dist pci-explorer -C .. README.md THIRD_PARTY_NOTICES.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pci-explorer-${{ matrix.goarch }}
+          path: "*.tar.gz"
+          if-no-files-found: error
