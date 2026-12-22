@@ -40,7 +40,12 @@ func Run(ctx context.Context, opts Options) (err error) {
 	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 		return errors.New("ui: standard input and output must be a terminal")
 	}
-	noDiskWrites()
+	cleanup, crashErr := setupVTUI()
+	defer cleanup()
+	if crashErr != nil {
+		// Shown once the terminal is restored as well as before it is taken.
+		defer func() { err = errors.Join(err, crashErr) }()
+	}
 
 	restore, err := vtui.PrepareTerminal()
 	if err != nil {
@@ -92,14 +97,6 @@ func (a *app) waitWorkers(limit time.Duration) {
 	case <-done:
 	case <-time.After(limit):
 	}
-}
-
-// noDiskWrites stops vtui from creating debug logs and crash reports: the only
-// file this program may create is a user-requested export.
-func noDiskWrites() {
-	vtui.AppName = "pci-explorer"
-	vtui.ConfigDiskLogging(false)
-	vtui.CrashDirFull = os.DevNull + "/crashes"
 }
 
 func (a *app) quit() { vtui.FrameManager.Shutdown() }

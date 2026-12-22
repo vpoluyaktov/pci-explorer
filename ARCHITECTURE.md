@@ -24,7 +24,9 @@ CGO_ENABLED=0 go build -trimpath -ldflags='-s -w -X main.version=$(VERSION)' \
 ```
 
 - Collection is separate from the UI. Only `internal/ui` and `cmd/` import vtui/vtinput.
-- The app never writes to the system. The only file it creates is a user-requested export.
+- The app never writes to the system. It creates only a user-requested export and, under
+  `<user cache>/pci-explorer/crashes` (0700), a crash report if vtui panics. The report
+  includes recent keystrokes and UI text.
 
 ## Packages
 

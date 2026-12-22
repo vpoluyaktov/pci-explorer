@@ -91,7 +91,9 @@ type harness struct {
 // global, so tests must not run in parallel.
 func start(t *testing.T, w, h int, src *fakeSource, explainer explain.Explainer) *harness {
 	t.Helper()
-	noDiskWrites()
+	vtui.AppName = appName
+	vtui.ConfigDiskLogging(false)
+	vtui.CrashDirFull = t.TempDir()
 	scr := vtui.NewSilentScreenBuf()
 	scr.AllocBuf(w, h)
 	vtui.FrameManager.Init(scr)

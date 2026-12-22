@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/unxed/vtui"
+
 	"github.com/vpoluyaktov/pci-explorer/internal/model"
 )
 
@@ -84,6 +86,14 @@ func deviceName(d model.Device) string {
 	return "unknown device"
 }
 
+// maxHeadingName keeps a device's long name from pushing its status off screen.
+const maxHeadingName = 80
+
+// shortName is deviceName for headings and lists; the details give it in full.
+func shortName(d model.Device) string {
+	return vtui.TruncateString(sanitize(deviceName(d)), maxHeadingName, "...")
+}
+
 func named(name, id string) string {
 	switch {
 	case id == "":
@@ -154,7 +164,7 @@ func logEntries(d *document, entries []model.LogEntry) {
 
 func deviceDocument(dev model.Device, log model.LogState) document {
 	var d document
-	d.add(styleHeading, 0, "%s", deviceName(dev))
+	d.add(styleHeading, 0, "%s", shortName(dev))
 	d.add(statusStyle(dev.Diagnosis.Status), 0, "Status: %s", dev.Diagnosis.Status)
 	if dev.Diagnosis.Summary != "" {
 		d.add(styleText, 1, "%s", dev.Diagnosis.Summary)
@@ -240,7 +250,7 @@ func overviewDocument(snap *model.Snapshot) document {
 	found := false
 	for _, dev := range snap.Devices {
 		if s := dev.Diagnosis.Status; s == model.StatusError || s == model.StatusNoDriver {
-			d.add(statusStyle(s), 1, "%s%s %s", statusMarker(s), dev.Address, deviceName(dev))
+			d.add(statusStyle(s), 1, "%s%s %s", statusMarker(s), dev.Address, shortName(dev))
 			found = true
 		}
 	}
