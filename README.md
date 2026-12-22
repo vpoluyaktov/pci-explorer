@@ -51,7 +51,7 @@ report or forum post.
 Needs Go 1.26.6 or newer (older Go downloads it automatically).
 
 ```
-git clone git@github.com:vpoluyaktov/pci-explorer.git
+git clone https://github.com/vpoluyaktov/pci-explorer.git
 cd pci-explorer
 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' \
   -tags goffi_static,vtui_nogogpu,vtui_noebiten,vtui_nococoa ./cmd/pci-explorer
