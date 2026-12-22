@@ -1,5 +1,7 @@
 # pci-explorer
 
+[![CI](https://github.com/vpoluyaktov/pci-explorer/actions/workflows/ci.yml/badge.svg)](https://github.com/vpoluyaktov/pci-explorer/actions/workflows/ci.yml)
+
 **You plug a device into your server, it does not work, and you cannot tell why.**
 
 pci-explorer is a terminal explorer for PCI and USB devices on headless Linux. It shows
@@ -7,7 +9,7 @@ every device, which driver has it, and what the kernel said about it, and it exp
 status in plain words.
 
 - Turbo Vision style interface with menus, F-keys, dialogs and mouse support
-- Works over SSH, ships as one static binary for amd64 and arm64
+- Works over SSH, ships as one static binary (amd64, arm64, armv7, 386, riscv64)
 - Read-only: it never loads a module or changes a setting
 
 ![A Wi-Fi adapter with missing firmware: the device is marked in the tree and the details explain what to check](docs/screenshots/kernel-error.png)
@@ -48,7 +50,19 @@ report or forum post.
 
 ## Install
 
-Needs Go 1.26.6 or newer (older Go downloads it automatically).
+Download the binary for your machine from the
+[latest release](https://github.com/vpoluyaktov/pci-explorer/releases/latest). For 64-bit
+Intel or AMD:
+
+```
+curl -LO https://github.com/vpoluyaktov/pci-explorer/releases/latest/download/pci-explorer_linux_amd64.tar.gz
+tar -xzf pci-explorer_linux_amd64.tar.gz pci-explorer
+./pci-explorer
+```
+
+Other builds: `arm64`, `armv7`, `386` and `riscv64`. Each release includes `SHA256SUMS`.
+
+To build from source you need Go 1.26.6 or newer (older Go downloads it automatically):
 
 ```
 git clone https://github.com/vpoluyaktov/pci-explorer.git
@@ -57,8 +71,8 @@ CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' \
   -tags goffi_static,vtui_nogogpu,vtui_noebiten,vtui_nococoa ./cmd/pci-explorer
 ```
 
-Add `GOARCH=arm64` for arm64, then copy the binary to your server. All the tags matter:
-without `goffi_static` the binary is dynamically linked even with `CGO_ENABLED=0`.
+All the tags matter: without `goffi_static` the binary is dynamically linked even with
+`CGO_ENABLED=0`.
 
 ## Use
 
@@ -106,7 +120,7 @@ This is a hobby project.
 - Disk errors for unplugged or renamed disks appear only as a warning. Errors on dm, md
   and loop devices and NVMe multipath namespaces are not attributed.
 - Not tested: real hotplug events, a real SSH client other than through tmux, running the
-  arm64 binary, and a user with no log access on a real machine.
+  arm64, armv7 and riscv64 binaries, and a user with no log access on a real machine.
 - If the UI library panics, a report with stack traces, recent keystrokes and UI text is
   written to `<user cache>/pci-explorer/crashes`.
 
