@@ -1,0 +1,7 @@
+# Aliases extracted from modules themselves.
+alias pci:v000010DEd*sv*sd*bc03sc*i* nouveau
+alias pci:v000014E4d00001657sv*sd*bc*sc*i* tg3
+alias pci:v00008086d00002723sv*sd*bc*sc*i* iwlwifi
+alias usb:v*p*d*dc*dsc*dp*ic03isc*ip*in* usbhid
+alias usb:v*p*d*dc*dsc*dp*ic08isc06ip50in* usb_storage
+alias cpu:type:x86 intel_cstate

@@ -1,0 +1,18 @@
+2030-01-01T10:00:00.000000+00:00 testhost kernel: usb 9-9: USB disconnect, device number 9
+2030-01-01T10:00:01.000000+00:00 testhost kernel: Linux version 6.1.0-test
+2030-01-01T10:00:02.000000+00:00 testhost kernel: pci 0000:00:00.0: [8086:9b43] type 00 class 0x060000
+2030-01-01T10:00:03.000000+00:00 testhost kernel: e1000e 0000:01:00.0 enp1s0: NIC Link is Up 1000 Mbps Full Duplex
+2030-01-01T10:00:04.000000+00:00 testhost kernel: pcieport 0000:00:1c.0: AER: Corrected error received: 0000:01:00.0
+2030-01-01T10:00:05.000000+00:00 testhost kernel: iwlwifi 0000:00:07.0: Direct firmware load for iwlwifi-test-1.ucode failed with error -2
+2030-01-01T10:00:06.000000+00:00 testhost kernel: iwlwifi: no suitable firmware found!
+2030-01-01T10:00:07.000000+00:00 testhost kernel: usb 1-1: new high-speed USB device number 2 using xhci_hcd
+2030-01-01T10:00:08.000000+00:00 testhost kernel: usb 1-1.2: new low-speed USB device number 3 using xhci_hcd
+2030-01-01T10:00:09.000000+00:00 testhost kernel: usb 1-10: device descriptor read/64, error -71
+2030-01-01T10:00:10.000000+00:00 testhost kernel: usb 1-10: new full-speed USB device number 4 using xhci_hcd
+2030-01-01T10:00:11.000000+00:00 testhost kernel: usb 1-10: New USB device found, idVendor=f0f0, idProduct=5678, bcdDevice= 1.00
+2030-01-01T10:00:12.000000+00:00 testhost kernel: usb 1-2: new full-speed USB device number 6 using xhci_hcd
+2030-01-01T10:00:13.000000+00:00 testhost kernel: usb 1-2: device descriptor read/64, error -71
+2030-01-01T10:00:14.000000+00:00 testhost kernel: usb 1-2: device not accepting address 7, error -71
+2030-01-01T10:00:15.000000+00:00 testhost kernel: usb usb1-port2: unable to enumerate USB device
+2030-01-01T10:00:16.000000+00:00 testhost kernel: hub 1-1:1.0: unable to enumerate USB device on port 4
+2030-01-01T10:00:17.000000+00:00 testhost kernel: audit: type=1400 apparmor="DENIED" error=-13 [31mescape
