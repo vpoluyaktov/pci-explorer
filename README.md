@@ -140,7 +140,8 @@ PCI_EXPLORER_LIVE=1 go test -v ./internal/collect -run Live   # read-only, real 
 - `internal/explain`: the hook for an optional "explain this device" feature. Nothing
   implements it yet.
 
-## Third-party
+## License
 
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the licences of compiled-in
-libraries and of the embedded `pci.ids` and `usb.ids` (used under the 3-clause BSD option).
+[MIT](LICENSE). Compiled-in libraries keep their own licenses, as do the
+embedded `pci.ids` and `usb.ids` (used under the 3-clause BSD option); see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

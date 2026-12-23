@@ -50,7 +50,7 @@ jobs:
           arch="$GOARCH"
           if [ "$arch" = arm ]; then arch=armv7; fi
           name="pci-explorer_linux_$arch"
-          tar -czf "$name.tar.gz" -C dist pci-explorer -C .. README.md THIRD_PARTY_NOTICES.md
+          tar -czf "$name.tar.gz" -C dist pci-explorer -C .. LICENSE README.md THIRD_PARTY_NOTICES.md
       - uses: actions/upload-artifact@v4
         with:
           name: pci-explorer-${{ matrix.goarch }}
